@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AgroShield Panel</title>
+<meta name="claude:search" content="Панель мониторинга зерна в силосных рукавах: датчики температуры, влажности и CO₂, видео с камер, фото обнаруженных вредителей и статистика. Тёмный интерфейс в зелёно-золотых тонах, вкладки и графики. Похоже на SCADA или IoT-дашборд для агрохолдинга.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a control room for a grain farmer — calm, exact, alarms only where they matter
+   IDEA: the dispatcher's console of a storage yard: tubes of grain, probes, cameras
+   PICTURE: live camera feeds and drawn silo-bag tubes with sensor dots
+   COLOUR and TYPE: brand deep field green + harvest gold, status green/amber/red; Manrope
+   LAYOUT: sticky header with tabs, each tab one screen of cards that stack below 900px */
+:root{--bg:#0e1714;--panel:#15221d;--panel2:#1b2b25;--line:#26392f;--text:#eef0e6;--muted:#9aab9f;
+--gold:#e8a33d;--ok:#3fbf7f;--warn:#f0a030;--crit:#e5484d;--unk:#5c6b63;--cT:#ff8a5b;--cH:#5aa9e6;--cC:#c3a6ff;--r:14px;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html{scroll-padding-top:120px}
+body{background:var(--bg);color:var(--text);font:15px/1.5 Manrope,"Segoe UI",Roboto,system-ui,sans-serif;min-height:100vh;overflow-x:clip;
+ padding-bottom:env(safe-area-inset-bottom,0px)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+header{position:sticky;top:0;z-index:10;background:rgba(14,23,20,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.hrow{display:flex;align-items:center;gap:14px;padding:12px max(24px,env(safe-area-inset-left,0px)) 8px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px}
+.brand svg{width:28px;height:32px}.brand b{color:var(--gold)}
+.site{color:var(--muted);font-size:14px}
+.live{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;white-space:nowrap}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok);animation:pl 2s infinite}
+@keyframes pl{50%{opacity:.35}}
+.sp1{flex:1}
+.lang{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.lang button{border:0;background:none;padding:6px 12px;border-radius:999px;color:var(--muted);font-weight:700;font-size:13px;min-height:32px}
+.lang button.on{background:var(--panel2);color:var(--text)}
+nav{display:flex;gap:4px;overflow-x:auto;padding:0 max(24px,env(safe-area-inset-left,0px));scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav a{flex:none;display:flex;align-items:center;gap:7px;padding:10px 14px 12px;color:var(--muted);text-decoration:none;font-weight:700;font-size:14px;border-bottom:2px solid transparent;min-height:44px}
+nav a.on{color:var(--text);border-color:var(--gold)}
+nav a .bd{background:var(--crit);color:#fff;border-radius:999px;font-size:11px;padding:1px 7px}
+nav svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+main{max-width:1320px;margin:0 auto;padding:18px max(24px,env(safe-area-inset-left,0px)) 56px}
+.view{display:none}.view.on{display:block;animation:fd .25s}
+@keyframes fd{from{opacity:0;transform:translateY(4px)}}
+.note{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--muted);font-size:13.5px;margin-bottom:16px}
+.note b{flex:none;color:var(--gold);letter-spacing:.06em;font-size:12px;padding-top:1px}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.tile .n{font-size:clamp(24px,3vw,32px);font-weight:800;line-height:1.1;white-space:nowrap}
+.tile .l{color:var(--muted);font-size:13px}
+.ok .n,.c-ok{color:var(--ok)}.warn .n,.c-warn{color:var(--warn)}.crit .n,.c-crit{color:var(--crit)}
+.g2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.card h2{font-size:15px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2 small{color:var(--muted);font-weight:400;font-size:13px}
+.card h2 .sp1{flex:1}
+.lnk{background:none;border:0;color:var(--gold);font-weight:700;font-size:13px;padding:4px 0;min-height:32px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.pill.ok{background:rgba(63,191,127,.15);color:var(--ok)}.pill.warning{background:rgba(240,160,48,.15);color:var(--warn)}
+.pill.critical{background:rgba(229,72,77,.17);color:#ff7a7e}.pill.info{background:rgba(90,169,230,.15);color:var(--cH)}
+/* scheme */
+.brow{display:grid;grid-template-columns:78px minmax(0,1fr) 96px;align-items:center;gap:12px;padding:8px 6px;border-radius:12px;cursor:pointer;border:1px solid transparent;background:none;width:100%;text-align:left}
+.brow:hover{background:var(--panel2);border-color:var(--line)}
+.brow .nm{font-weight:700;font-size:14px}.brow .nm small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.tube{position:relative;height:34px;border-radius:17px;background:linear-gradient(#f7f7f2,#c3c6c0 70%,#9da19c);border:2px solid var(--line)}
+.tube.warning{border-color:var(--warn)}.tube.critical{border-color:var(--crit)}
+.tube i{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);border:3px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.tube i.critical{animation:pu 1.6s infinite}
+@keyframes pu{0%{box-shadow:0 0 0 0 rgba(229,72,77,.7)}70%{box-shadow:0 0 0 10px rgba(229,72,77,0)}}
+.brow .ton{color:var(--muted);font-size:12.5px;text-align:right;white-space:nowrap}
+.ruler{display:grid;grid-template-columns:78px minmax(0,1fr) 96px;gap:12px;padding:0 6px;color:var(--muted);font-size:12px}
+.ruler div{display:flex;justify-content:space-between}
+.bags{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:12px}
+.bc{position:relative;text-align:left;width:100%;background:linear-gradient(180deg,#1d2f28,#16241f);border:1px solid var(--line);border-radius:14px;padding:16px 14px 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden;transition:transform .15s,border-color .15s}
+.bc::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--sc)}
+.bc:hover{transform:translateY(-2px);border-color:var(--sc)}
+.bc .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.bc .hd b{font-size:18px;font-weight:800;display:block;line-height:1.2}.bc .hd small{color:var(--muted);font-size:12.5px}
+.btube{position:relative;height:44px;margin:18px 4px 18px;border-radius:22px;background:linear-gradient(#fdfdf8,#dcded6 55%,#a2a69f);box-shadow:inset 0 -5px 9px rgba(0,0,0,.2),0 8px 12px -8px rgba(0,0,0,.7)}
+.btube::after{content:"";position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(90deg,transparent 0 20px,rgba(0,0,0,.06) 20px 21px)}
+.btube .pt{position:absolute;top:0;bottom:0;width:0;z-index:1}
+.btube .pt i{position:absolute;left:-8px;top:14px;width:16px;height:16px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.btube .pt i.critical{animation:pu 1.6s infinite}
+.btube .pt em{position:absolute;bottom:calc(100% + 4px);left:0;transform:translateX(-50%);font-style:normal;font-size:12px;font-weight:700;background:#0e1714;border:1px solid var(--line);border-radius:6px;padding:0 5px;white-space:nowrap}
+.btube .pt u{position:absolute;top:calc(100% + 3px);left:0;transform:translateX(-50%);text-decoration:none;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.bc{padding:0 0 12px;gap:10px}.bc>.bm,.bc>.bs,.bc>.bf{margin:0 14px}
+.bph{position:relative;aspect-ratio:960/670;overflow:hidden;background:#24332c}
+.bph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.bph.mir img{transform:scaleX(-1)}
+.bph::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,16,13,.35) 0,rgba(10,16,13,0) 25%,rgba(10,16,13,0) 55%,rgba(10,16,13,.88) 100%);pointer-events:none}
+.bph .top{position:absolute;top:10px;left:12px;z-index:2}.bph.mir .top{left:auto;right:12px}
+.bph .top .pill{backdrop-filter:blur(4px);background:rgba(10,15,12,.72)}
+.bph .cam{font-size:11.5px;font-weight:700;color:#fff;background:rgba(10,15,12,.6);padding:2px 8px;border-radius:999px}
+.bph .nm{position:absolute;left:14px;bottom:10px;z-index:2;color:#fff}
+.bph .nm b{display:block;font-size:20px;font-weight:800;line-height:1.15}.bph .nm small{font-size:12.5px;color:#d7e0da}
+.sd{position:absolute;z-index:2;transform:translate(-50%,-50%)}
+.sd i{display:block;border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 0 3px rgba(0,0,0,.25),0 2px 6px rgba(0,0,0,.5)}
+.sd i.critical{animation:pu 1.6s infinite}
+.sd em{position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);font-style:normal;font-size:12px;font-weight:800;color:#fff;background:rgba(10,15,12,.82);border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.sd em small{font-weight:600;color:#c9d3cd;margin-left:3px}
+.bm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.bm div{background:rgba(0,0,0,.2);border-radius:8px;padding:6px 8px;font-size:11.5px;color:var(--muted)}
+.bm b{display:block;font-size:15px;color:var(--text);white-space:nowrap}.bm b.w{color:var(--warn)}.bm b.c{color:#ff7a7e}
+.bs{font-size:13.5px;font-weight:600;display:flex;gap:8px;align-items:flex-start;min-height:40px}
+.bs i{width:8px;height:8px;border-radius:50%;flex:none;margin-top:7px}
+.bf{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:9px}
+.bf span:last-child{color:var(--gold);font-weight:700;white-space:nowrap}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;margin-top:10px}
+.legend span{display:flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:50%}
+.feed{display:flex;flex-direction:column;gap:8px;max-height:470px;overflow:auto;padding-right:4px}
+.ev{display:flex;gap:10px;padding:10px 12px;border-radius:10px;background:var(--panel2);border-left:3px solid var(--unk);cursor:pointer;text-align:left;border-top:0;border-right:0;border-bottom:0;width:100%}
+.ev.critical{border-left-color:var(--crit)}.ev.warning{border-left-color:var(--warn)}.ev.info{border-left-color:var(--cH)}
+.ev time{color:var(--muted);font-size:12px;display:block}
+.ev p{font-size:13.5px}
+.ev img{width:80px;height:54px;object-fit:cover;border-radius:8px;flex:none}
+canvas.cam{width:100%;aspect-ratio:16/9;display:block;border-radius:10px;background:#000}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px}
+.kv dt{color:var(--muted)}.kv dd{text-align:right;font-weight:600}
+.wx{display:flex;align-items:center;gap:14px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.wx .big{font-size:30px;font-weight:800}
+/* sensors */
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.chips button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 14px;font-weight:600;font-size:13.5px;color:var(--muted);min-height:38px}
+.chips button.on{background:var(--panel2);color:var(--text);border-color:var(--gold)}
+.sdet{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px}
+.bigv{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bv{background:var(--panel2);border-radius:10px;padding:10px 12px;border:1px solid transparent;text-align:left;width:100%}
+.bv.on{border-color:var(--gold)}
+.bv .v{font-size:22px;font-weight:800;white-space:nowrap}.bv .l{color:var(--muted);font-size:12.5px}
+.diag{margin-top:12px;padding:12px;border-radius:10px;background:var(--panel2);font-size:13.5px}
+.diag b{display:block;margin-bottom:3px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig.sm{min-height:220px}
+svg .gl{stroke:var(--line);stroke-width:1}svg .ax{fill:var(--muted);font-size:11.5px;font-family:inherit}
+svg .gd{stroke:var(--muted);stroke-dasharray:3 3}
+.sgrid{display:grid;gap:12px}
+.srow{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.srow.critical{border-left:3px solid var(--crit)}.srow.warning{border-left:3px solid var(--warn)}
+.srow .bh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.srow .bh b{font-size:15px}.srow .bh small{color:var(--muted);font-size:12.5px}
+.srow .bh .sum{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.sbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:center}
+.sch{width:100%;height:auto;display:block}
+.sch text{font-family:inherit;font-size:12px;fill:var(--muted)}
+.sch .val{fill:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+.sch .prb{cursor:pointer}.sch .prb:hover .rod{stroke:#fff}
+.stb{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.stb th{color:var(--muted);font-weight:500;text-align:right;padding:4px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.stb th:first-child,.stb td:first-child{text-align:left}
+.stb td{text-align:right;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.04);white-space:nowrap}
+.stb tr[data-sk]{cursor:pointer}.stb tr[data-sk]:hover td{background:var(--panel2)}
+.stb tr.on td{background:var(--panel2)}.stb tr.on td:first-child{box-shadow:inset 2px 0 0 var(--gold)}
+.stb .w{color:var(--warn);font-weight:700}.stb .c{color:var(--crit);font-weight:700}
+.stb .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.sp{width:100%;height:26px;display:block;margin-top:2px}
+@media (max-width:480px){.stb th:last-child,.stb td:last-child{display:none}.stb td,.stb th{padding:6px 5px}}
+.stw{overflow-x:auto;min-width:0}
+@media (max-width:760px){.sbody{grid-template-columns:1fr}.srow .bh .sum{margin-left:0;width:100%}}
+.bat{display:inline-block;width:22px;height:10px;border:1.5px solid var(--muted);border-radius:2px;position:relative;vertical-align:-1px;margin-right:4px}
+.bat b{position:absolute;left:1px;top:1px;bottom:1px;border-radius:1px}
+/* cameras */
+.cwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+.player{position:relative;border-radius:12px;overflow:hidden;background:#000}
+.player canvas{border-radius:0}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.btn{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:8px 14px;font-weight:700;font-size:13.5px;min-height:40px;display:inline-flex;align-items:center;gap:8px}
+.btn.gold{background:var(--gold);color:#1a1205;border-color:var(--gold)}
+.tog{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;min-height:40px;cursor:pointer}
+.tog input{width:18px;height:18px;accent-color:var(--gold)}
+.clist{display:flex;flex-direction:column;gap:10px}
+.ct{border:2px solid var(--line);border-radius:12px;background:var(--panel2);padding:6px;text-align:left;width:100%}
+.ct.on{border-color:var(--gold)}
+.ct .cap{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding:6px 4px 2px;gap:6px}
+.ct .cap b{font-weight:700}
+.snaps{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;min-height:20px}
+.snaps img{height:72px;border-radius:8px;cursor:zoom-in;flex:none}
+.empty{color:var(--muted);font-size:13.5px;padding:8px 0}
+/* pests */
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.gc{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;cursor:pointer;text-align:left;width:100%;padding:0;display:flex;flex-direction:column}
+.gc:hover{border-color:#3a5546}
+.gc .im{position:relative}.gc img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block}
+.gc .im .pill{position:absolute;top:10px;left:10px;backdrop-filter:blur(4px);background:rgba(10,15,12,.75)}
+.gc .bd{padding:12px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.gc h3{font-size:15px;font-weight:700}.gc h3 i{color:var(--muted);font-weight:400;font-size:13px}
+.gc .mt{display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px;gap:8px}
+.conf{height:6px;border-radius:3px;background:var(--bg);overflow:hidden}.conf b{display:block;height:100%;background:var(--gold)}
+table.tb{width:100%;border-collapse:collapse;font-size:13.5px}
+.tb th{text-align:left;color:var(--muted);font-weight:600;font-size:12.5px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tb td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tb td.n,.tb th.n{text-align:right;white-space:nowrap}
+.tb tr:last-child td{border-bottom:0}
+/* stats */
+.heat{display:grid;grid-template-columns:28px repeat(24,minmax(0,1fr));gap:2px;font-size:11px;color:var(--muted)}
+.heat i{aspect-ratio:1;border-radius:3px;display:block}
+.hbars{display:flex;flex-direction:column;gap:10px}
+.hb .t{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;gap:8px}.hb .t span:last-child{color:var(--muted);white-space:nowrap}
+.hb .tr{height:12px;border-radius:6px;background:var(--bg);overflow:hidden}.hb .tr b{display:block;height:100%;border-radius:6px}
+.scroll{overflow-x:auto}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.field label{display:block;color:var(--muted);font-size:12.5px;margin-bottom:4px}
+.field input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px}
+.hero{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.hero .big{font-size:clamp(30px,4vw,42px);font-weight:800;color:var(--ok);line-height:1;white-space:nowrap}.hero .big.neg{color:var(--crit)}
+.hero .l{color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.kpi{background:var(--panel2);border-radius:10px;padding:12px}.kpi .v{font-size:19px;font-weight:800;white-space:nowrap}.kpi .l{color:var(--muted);font-size:12.5px}
+.small{color:var(--muted);font-size:12.5px;margin-top:12px}
+/* overlays */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;display:none}
+.ov.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:31;overflow:auto;padding:20px 20px calc(30px + env(safe-area-inset-bottom,0px));transform:translateX(105%);transition:transform .25s}
+.drawer.on{transform:none}
+.drawer h3{font-size:22px;font-weight:800;margin-bottom:4px}
+.drawer h4{font-size:13px;color:var(--muted);font-weight:700;margin:18px 0 8px}
+.x{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);font-size:20px;line-height:1}
+.lb{position:fixed;inset:0;z-index:32;display:none;align-items:center;justify-content:center;padding:20px}
+.lb.on{display:flex}
+.lbc{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:980px;width:100%;max-height:92vh;overflow:auto;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);position:relative}
+.lbc img{width:100%;height:100%;object-fit:cover;display:block;min-height:260px}
+.lbc .in{padding:22px 20px}
+.lbc h3{font-size:20px;font-weight:800}.lbc .lat{color:var(--muted);font-style:italic;margin-bottom:12px}
+#tip{position:fixed;z-index:40;pointer-events:none;background:#0a110e;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:12.5px;display:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#tip i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+@media(max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.g3{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){.g2,.cwrap,.sdet{grid-template-columns:1fr}.g3{grid-template-columns:1fr}.lbc{grid-template-columns:1fr}
+ .clist{display:grid;grid-template-columns:1fr 1fr}.hrow{padding:10px 16px 6px}nav{padding:0 10px}main{padding:14px 14px 48px}}
+@media(max-width:600px){.tiles{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:1fr 1fr}.fields{grid-template-columns:1fr}
+ .brow,.ruler{grid-template-columns:60px minmax(0,1fr) 62px;gap:8px}.site{display:none}
+ .tb{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td.n{text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--muted)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+ <div class="hrow">
+  <div class="brand"><svg viewBox="0 0 58 66"><path d="M29 2 54 11v20c0 16-11 27-25 33C15 58 4 47 4 31V11Z" fill="none" stroke="#e8a33d" stroke-width="3.5"/><path d="M29 50V22M29 30c-6-1-9-5-9-10 6 0 9 4 9 10Zm0 0c6-1 9-5 9-10-6 0-9 4-9 10Zm0 10c-6-1-9-5-9-10 6 0 9 4 9 10Zm0 0c6-1 9-5 9-10-6 0-9 4-9 10Z" fill="none" stroke="#e8a33d" stroke-width="2.6" stroke-linejoin="round"/></svg><span>AgroShield <b>AI</b></span></div>
+  <span class="site">Площадка 1 · Акмолинская обл.</span>
+  <span class="live"><i></i><span id="upd">—</span></span>
+  <span class="sp1"></span>
+  <div class="lang"><button data-lang="ru" class="on">RU</button><button data-lang="kk">KZ</button></div>
+ </div>
+ <nav id="nav">
+  <a href="#overview" data-v="overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span data-i="tOv">Обзор</span></a>
+  <a href="#sensors" data-v="sensors"><svg viewBox="0 0 24 24"><path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0Z"/></svg><span data-i="tSe">Датчики</span><span class="bd" id="bdS"></span></a>
+  <a href="#cameras" data-v="cameras"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/></svg><span data-i="tCa">Камеры</span></a>
+  <a href="#pests" data-v="pests"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="5" ry="7"/><path d="M12 7V4M9 4l3 3 3-3M7 12H3M21 12h-4M7 17l-3 2M17 17l3 2"/></svg><span data-i="tPe">Вредители</span><span class="bd" id="bdP"></span></a>
+  <a href="#stats" data-v="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span data-i="tSt">Статистика</span></a>
+ </nav>
+</header>
+
+<main>
+<div class="note"><b>ПРОТОТИП</b><span data-i="demo">Рабочий прототип AgroShield AI: площадка из 5 рукавов, 15 датчиков, 4 камеры и 5 отпугивателей.</span></div>
+
+<!-- OVERVIEW -->
+<section class="view" id="v-overview">
+ <div class="tiles">
+  <div class="tile ok"><div class="n" id="kOk">–</div><div class="l" data-i="okB">рукавов в норме</div></div>
+  <div class="tile warn"><div class="n" id="kWarn">–</div><div class="l" data-i="warnB">требуют внимания</div></div>
+  <div class="tile crit"><div class="n" id="kCrit">–</div><div class="l" data-i="critB">критично</div></div>
+  <div class="tile"><div class="n" id="kEv">–</div><div class="l" data-i="ev24">тревог за сутки</div></div>
+  <div class="tile"><div class="n" id="kTon">–</div><div class="l" data-i="prot">зерна под защитой</div></div>
+ </div>
+ <div class="card">
+  <h2><span data-i="scheme">Рукава</span> <small data-i="clickBag">нажмите на карточку — полная информация</small><span class="sp1"></span>
+   <span class="legend" style="margin:0"><span><i style="background:var(--ok)"></i>норма</span><span><i style="background:var(--warn)"></i>внимание</span><span><i style="background:var(--crit)"></i>критично</span></span></h2>
+  <div class="bags" id="scheme"></div>
+ </div>
+ <div class="g2" style="margin-top:16px">
+  <div class="card"><h2 data-i="alerts">Тревоги</h2><div class="feed" id="feed"></div></div>
+  <div class="card"><h2><span data-i="liveCam">Прямой эфир</span> <small>CAM-03</small><span class="sp1"></span><button class="lnk" data-go="cameras">Все камеры →</button></h2><canvas class="cam" id="prev" width="640" height="360"></canvas></div>
+ </div>
+ <div class="g2" style="margin-top:16px">
+  <div class="card" id="lastDet"></div>
+  <div class="card">
+   <h2 data-i="siteInfo">О площадке</h2>
+   <dl class="kv" id="siteKv"></dl>
+   <div class="wx"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#9aab9f" stroke-width="1.6"><path d="M7 15a4 4 0 1 1 1-7.9A5 5 0 0 1 17.6 9 3.5 3.5 0 1 1 17 15Z"/><path d="M8 19h.01M12 20h.01M16 19h.01"/></svg><div><div class="big">−7 °C</div><div class="small" style="margin:0">снег · ветер СЗ 6 м/с · влажность 81 %</div></div></div>
+  </div>
+ </div>
+</section>
+
+<!-- SENSORS -->
+<section class="view" id="v-sensors">
+ <div class="card" style="margin-bottom:16px">
+  <h2><span id="sTitle">—</span> <span id="sPill"></span><span class="sp1"></span><small data-i="h24">последние 24 часа</small></h2>
+  <div class="sdet">
+   <div><div class="bigv" id="sBig"></div><div class="diag" id="sDiag"></div></div>
+   <div class="fig"><svg id="sChart"></svg></div>
+  </div>
+ </div>
+ <div class="chips" id="sFilt"></div>
+ <div class="sgrid" id="sGrid"></div>
+</section>
+
+<!-- CAMERAS -->
+<section class="view" id="v-cameras">
+ <div class="cwrap">
+  <div>
+   <div class="card">
+    <h2><span id="cTitle">—</span><span class="sp1"></span><span class="pill critical" id="cRec">● REC</span></h2>
+    <div class="player" id="player"><canvas class="cam" id="big" width="960" height="540"></canvas></div>
+    <div class="ctrl">
+     <label class="tog"><input type="checkbox" id="aiT" checked> <span data-i="aiOn">AI-детекция</span></label>
+     <span class="sp1"></span>
+     <button class="btn" id="snapB"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-i="snap">Снимок</span></button>
+     <button class="btn" id="fsB">⛶ <span data-i="fs">На весь экран</span></button>
+    </div>
+   </div>
+   <div class="g2" style="margin-top:16px">
+    <div class="card"><h2 data-i="cEv">События камеры</h2><div class="feed" id="cFeed" style="max-height:300px"></div></div>
+    <div class="card"><h2 data-i="snaps">Снимки</h2><div class="snaps" id="snaps"><div class="empty">Нажмите «Снимок», чтобы сохранить кадр.</div></div></div>
+   </div>
+  </div>
+  <div class="card"><h2 data-i="cAll">Все камеры</h2><div class="clist" id="cList"></div>
+   <dl class="kv" style="margin-top:14px" id="cInfo"></dl></div>
+ </div>
+</section>
+
+<!-- PESTS -->
+<section class="view" id="v-pests">
+ <div class="tiles" id="pTiles"></div>
+ <div class="chips" id="pFilt"></div>
+ <div class="gal" id="gal"></div>
+ <div class="card" style="margin-top:16px"><h2 data-i="pRef">Справочник вредителей</h2>
+  <div class="scroll"><table class="tb stack" id="ref"><thead><tr><th>Кто</th><th>Как видит система</th><th>Чем опасен</th><th>Как отпугиваем</th></tr></thead><tbody></tbody></table></div></div>
+</section>
+
+<!-- STATS -->
+<section class="view" id="v-stats">
+ <div class="chips" id="stPer"><button data-d="7">7 дней</button><button data-d="30" class="on">30 дней</button></div>
+ <div class="tiles" id="stTiles"></div>
+ <div class="g2">
+  <div class="card"><h2 data-i="stA">Тревоги по дням</h2><div class="fig sm"><svg id="stBars"></svg></div>
+   <div class="legend"><span><i style="background:var(--crit)"></i>критично</span><span><i style="background:var(--warn)"></i>внимание</span><span><i style="background:var(--cH)"></i>инфо</span></div></div>
+  <div class="card"><h2 data-i="stType">Тревоги по типам</h2><div class="hbars" id="stTypes"></div></div>
+ </div>
+ <div class="g2" style="margin-top:16px">
+  <div class="card"><h2 data-i="stT">Средняя температура зерна, °C</h2><div class="fig sm"><svg id="stTemp"></svg></div><div class="legend" id="stTempL"></div></div>
+  <div class="card"><h2><span data-i="stHeat">Активность вредителей по часам</span> <small>детекций за период</small></h2><div class="heat" id="heat"></div>
+   <div class="legend"><span>меньше</span><span style="display:flex;gap:2px"><i style="background:rgba(232,163,61,.15);border-radius:3px"></i><i style="background:rgba(232,163,61,.45);border-radius:3px"></i><i style="background:rgba(232,163,61,.8);border-radius:3px"></i><i style="background:#e8a33d;border-radius:3px"></i></span><span>больше</span></div></div>
+ </div>
+ <div class="card" style="margin-top:16px"><h2 data-i="stBag">Сводка по рукавам</h2>
+  <div class="scroll"><table class="tb stack" id="bagT"><thead><tr><th>Рукав</th><th>Культура</th><th class="n">Масса</th><th class="n">Дней</th><th class="n">T ср.</th><th class="n">CO₂ ср.</th><th class="n">Тревог</th><th class="n">Детекций</th><th class="n">Онлайн</th><th>Статус</th></tr></thead><tbody></tbody></table></div></div>
+</section>
+
+</main>
+
+<footer class="small" style="max-width:1320px;margin:0 auto;padding:0 max(24px,env(safe-area-inset-left,0px)) 32px">Автор проекта: Стригина Лидия · Фото: Wikimedia Commons, авторы и лицензии — в файле <a href="CREDITS.md" style="color:inherit">CREDITS</a>.</footer>
+<div class="ov" id="ov"></div>
+<aside class="drawer" id="drawer" aria-label="Информация о рукаве"></aside>
+<div class="lb" id="lb"><div class="lbc" id="lbc"></div></div>
+<div id="tip"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.min(r,h/2,w/2);this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const NOW=Date.now();
+const nf=(v,d=0)=>Number(v).toLocaleString('ru-RU',{maximumFractionDigits:d,minimumFractionDigits:d});
+const hhmm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+const ago=h=>h<1?Math.max(1,Math.round(h*60))+' мин назад':Math.round(h)+' ч назад';
+const COL={ok:'#3fbf7f',warning:'#f0a030',critical:'#e5484d',info:'#5aa9e6'};
+const SL={ok:'норма',warning:'внимание',critical:'критично',info:'инфо'};
+const pill=s=>`<span class="pill ${s}">${SL[s]}</span>`;
+const tip=$('#tip');
+
+/* ---------- data ---------- */
+const BAGS=[
+ {id:1,crop:'Пшеница 3 кл.',t:200,len:60,filled:'2026-09-02',moist:13.2},
+ {id:2,crop:'Пшеница 3 кл.',t:200,len:60,filled:'2026-09-04',moist:14.1},
+ {id:3,crop:'Ячмень',t:190,len:60,filled:'2026-09-10',moist:13.0},
+ {id:4,crop:'Пшеница 4 кл.',t:210,len:62,filled:'2026-09-15',moist:14.6},
+ {id:5,crop:'Подсолнечник',t:150,len:60,filled:'2026-09-21',moist:8.5}];
+const days=d=>Math.floor((NOW-new Date(d+'T00:00'))/864e5);
+const PT={'1-1':[11.6,58,2576,3.9],'1-2':[11.2,61,2410,3.9],'1-3':[11.2,61,2355,3.9],
+'2-1':[19.1,58,4891,3.9],'2-2':[12.1,62,2375,3.9],'2-3':[11.5,60,2686,3.9],
+'3-1':[12.2,63,456,3.9],'3-2':[11.0,67,466,3.8],'3-3':[11.4,62,460,3.9],
+'4-1':[12.4,58,2535,3.8],'4-2':[12.2,59,2509,3.9],'4-3':[11.1,72,2369,3.9],
+'5-1':[12.2,60,2435,3.9],'5-2':[12.2,60,2410,3.2],'5-3':[12.8,60,2381,3.9]};
+const N=96,R=rng(42),nz=a=>(R()-.5)*2*a;
+const ramp=(ha,s,e,a,b)=>ha>=s?a:ha<=e?b:a+(b-a)*(s-ha)/(s-e);
+const PTS=Object.entries(PT).map(([k,[t,h,co2,bat]])=>{
+ const [b,p]=k.split('-').map(Number),ser=f=>Array.from({length:N},(_,i)=>f((N-1-i)/4));
+ const T=ser(ha=>(k=='2-1'?ramp(ha,10,0,12,t):t+.25*Math.sin(ha*.26))+(ha?nz(.08):0));
+ const H=ser(ha=>(k=='4-3'?ramp(ha,8,0,62,h):b==3?ramp(ha,6,4,h-4,h):h+.6*Math.sin(ha*.3))+(ha?nz(.5):0));
+ const C=ser(ha=>(k=='2-1'?ramp(ha,10,0,2550,co2):b==3?(ha>6?2400:co2+(2400-co2)*Math.exp(-(6-ha)*1.4)):co2+60*Math.sin(ha*.3))+(ha?nz(22):0));
+ const B=ser(ha=>k=='5-2'?ramp(ha,24,0,3.36,bat):bat);
+ return {k,b,p,pos:[10,30,50][p-1],t,h,co2,bat,rssi:-68-Math.round(R()*26),T,H,C,B,up:k=='5-2'?94.1:97.5+R()*2.4}});
+function st(p){if(p.t>=18||p.co2>=4500||p.co2<800)return'critical';if(p.t>=15||p.co2>=3500||p.h>=70||p.bat<3.4)return'warning';return'ok'}
+const rank={ok:0,warning:1,critical:2};
+const bagSt=id=>PTS.filter(p=>p.b==id).map(st).reduce((a,s)=>rank[s]>rank[a]?s:a,'ok');
+const REC={1:'Все показатели в норме. Плановый осмотр раз в неделю.',
+ 2:'Очаг самосогревания у точки 10 м, подтверждён тепловизором. Отобрать пробу щупом, проверить влажность зерна; при подтверждении отгрузить рукав в первую очередь.',
+ 3:'Прокол оболочки: CO₂ упал до атмосферного. Найти и заклеить повреждения ремонтной лентой, оставить отпугиватель птиц включённым.',
+ 4:'Рост влажности у точки 50 м — вероятен конденсат или трещина. Осмотреть оболочку, наблюдать 24 ч.',
+ 5:'Заменить батарею датчика в точке 30 м в течение 7 дней. Зерно в норме.'};
+const SHORT={1:'Все показатели в норме',2:'Очаг нагрева у точки 10 м',3:'Прокол оболочки: CO₂ упал до атмосферного',4:'Влажность 72 % у точки 50 м',5:'Низкий заряд датчика в точке 30 м'};
+const EV=[
+ {h:.08,s:'warning',src:'CAM-03',bag:3,txt:'Ворона на рукаве 3 клюёт оболочку. Отпугиватель включён автоматически.',img:'crow'},
+ {h:1.2,s:'critical',src:'Р2 · т.1',bag:2,txt:'Температура 19,1 °C и CO₂ 4 891 ppm растут 10 часов — очаг самосогревания. Тепловизор CAM-04 подтверждает.'},
+ {h:3.1,s:'warning',src:'CAM-02 · ИК',bag:1,txt:'Крыса у основания рукава 1 ночью. Отпугиватель сработал, грызун ушёл за 9 с.',img:'rat'},
+ {h:3.4,s:'warning',src:'Р4 · т.3',bag:4,txt:'Влажность 72 % у точки 50 м — возможен конденсат.'},
+ {h:4.6,s:'warning',src:'Р5 · т.2',bag:5,txt:'Батарея датчика 3,2 В — заменить в течение 7 дней.'},
+ {h:5.9,s:'critical',src:'Р3 · все точки',bag:3,txt:'CO₂ упал до 460 ppm через 12 минут после стаи ворон — оболочка повреждена.'},
+ {h:6.1,s:'critical',src:'CAM-03',bag:3,txt:'Стая из 3 ворон на рукаве 3, птицы клюют оболочку.',img:'crow3'},
+ {h:9.3,s:'warning',src:'CAM-01',bag:5,txt:'Голуби на рукаве 5. Отпугиватель включён, птицы улетели.',img:'pigeon'},
+ {h:11.5,s:'info',src:'CAM-01 · ИК',bag:null,txt:'Лиса у рукавов ночью, контакта с оболочкой нет.',img:'fox'},
+ {h:20.7,s:'warning',src:'CAM-02',bag:1,txt:'Мышь у рукава 1. Проверьте приманочные станции.',img:'mouse'}];
+const DET=[
+ {img:'crow',kind:'bird',sp:'Серая ворона',lat:'Corvus cornix',conf:.94,src:'CAM-03',bag:3,h:.08,n:'1 птица',s:'warning',re:'отпугиватель через 3 с',act:'Отпугиватель включён. Заклеить повреждения на рукаве 3.'},
+ {img:'rat',kind:'rodent',sp:'Серая крыса',lat:'Rattus norvegicus',conf:.9,src:'CAM-02 · ИК',bag:1,h:3.1,n:'1 особь',s:'warning',re:'отпугиватель через 2 с, ушла за 9 с',act:'Осмотреть низ рукава 1 на прогрызы, проверить приманочные станции.'},
+ {img:'crow3',kind:'bird',sp:'Серая ворона, стая',lat:'Corvus cornix',conf:.92,src:'CAM-03',bag:3,h:6.1,n:'3 птицы, в кадре 1',s:'critical',re:'отпугиватель через 3 с, вернулись через 40 мин',act:'Через 12 минут CO₂ начал падать: найдено 2 прокола. Ремонт оболочки, сменить режим отпугивателя.'},
+ {img:'pigeon',kind:'bird',sp:'Сизый голубь',lat:'Columba livia',conf:.87,src:'CAM-01',bag:5,h:9.3,n:'2 птицы',s:'warning',re:'отпугиватель через 4 с',act:'Повреждений не найдено. Наблюдение.'},
+ {img:'fox',kind:'animal',sp:'Обыкновенная лисица',lat:'Vulpes vulpes',conf:.89,src:'CAM-01 · ИК',bag:null,h:11.5,n:'1 особь',s:'info',re:'прошла мимо',act:'Контакта с оболочкой нет. Рассмотреть ограждение площадки.'},
+ {img:'mouse',kind:'rodent',sp:'Домовая мышь',lat:'Mus musculus',conf:.88,src:'CAM-02',bag:1,h:20.7,n:'1 особь',s:'warning',re:'отпугиватель через 2 с',act:'Проверить приманочные станции по периметру, осмотреть низ рукава.'},
+ {img:'dog',kind:'animal',sp:'Бродячая собака',lat:'Canis familiaris',conf:.91,src:'CAM-01',bag:4,h:30,n:'1 особь',s:'warning',re:'отпугиватель через 3 с',act:'Собака обнюхивала рукав 4. Повреждений нет, проверить ограждение.'}];
+const SPEC=[
+ ['Вороны, грачи','камеры над рукавами, днём','Прокалывают и рвут оболочку: внутрь попадают воздух и влага','Свет + звук, смена режима при повторе'],
+ ['Голуби, скворцы','камеры, днём стаями','Клюют оболочку, загрязняют пометом','Звук хищной птицы'],
+ ['Крысы, мыши','ИК-камеры у основания, ночью','Прогрызают низ рукава, портят и загрязняют зерно','Ультразвук + свет, приманочные станции'],
+ ['Лисы, собаки','ИК-камеры по периметру','Рвут оболочку когтями и зубами','Прожектор + сирена, ограждение']];
+
+/* ---------- canvas art ---------- */
+let AI=true;
+function box(c,x,y,w,h,l,col='#e8a33d'){c.strokeStyle=col;c.lineWidth=2;c.strokeRect(x,y,w,h);if(!l)return;c.font='700 12px Manrope,system-ui';const tw=c.measureText(l).width+10,ty=y>20?y-18:y+h;c.fillStyle=col;c.fillRect(x-1,ty,tw,18);c.fillStyle='#120c02';c.fillText(l,x+4,ty+13)}
+function sky(c,night){const g=c.createLinearGradient(0,0,0,170);night?(g.addColorStop(0,'#0b130f'),g.addColorStop(1,'#203029')):(g.addColorStop(0,'#93a8b8'),g.addColorStop(1,'#dbe3e8'));c.fillStyle=g;c.fillRect(0,0,640,180)}
+function clouds(c,t){c.fillStyle='rgba(255,255,255,.32)';for(let i=0;i<4;i++){const x=((i*190+t*6)%820)-120,y=28+i*22;c.beginPath();c.ellipse(x,y,70,12,0,0,7);c.ellipse(x+40,y-6,40,10,0,0,7);c.fill()}}
+function snow(c,night,hz){const g=c.createLinearGradient(0,hz,0,360);night?(g.addColorStop(0,'#33443a'),g.addColorStop(1,'#516457')):(g.addColorStop(0,'#d8e1e7'),g.addColorStop(1,'#b6c3cc'));c.fillStyle=g;c.fillRect(0,hz,640,360-hz);
+ c.fillStyle=night?'#15201a':'#56645c';c.beginPath();c.moveTo(0,hz);for(let x=0;x<=640;x+=16)c.lineTo(x,hz-4-Math.abs(Math.sin(x*.07))*9-((x*13)%7));c.lineTo(640,hz);c.fill();
+ c.strokeStyle=night?'rgba(15,25,20,.6)':'rgba(110,95,60,.5)';c.lineWidth=1;for(let i=0;i<80;i++){const x=(i*97)%640,y=hz+8+((i*53)%(352-hz));c.beginPath();c.moveTo(x,y);c.lineTo(x+1,y-3-(y-hz)/40);c.stroke()}}
+function bag(c,x,y,L,D,night,lab){c.fillStyle='rgba(30,40,50,.25)';c.beginPath();c.ellipse(x+L/2,y+D*.97,L/2+6,D*.16,0,0,7);c.fill();
+ const g=c.createLinearGradient(0,y,0,y+D);night?(g.addColorStop(0,'#a7b6ac'),g.addColorStop(1,'#4f5d54')):(g.addColorStop(0,'#fcfcf8'),g.addColorStop(.55,'#e1e2dc'),g.addColorStop(1,'#9fa39f'));
+ c.fillStyle=g;c.beginPath();c.roundRect(x,y,L,D,D/2);c.fill();
+ c.strokeStyle='rgba(0,0,0,.07)';c.lineWidth=1;for(let k=x+D;k<x+L-D/2;k+=D*.9){c.beginPath();c.moveTo(k,y+2);c.quadraticCurveTo(k+D*.12,y+D/2,k,y+D-2);c.stroke()}
+ if(lab&&D>13){c.fillStyle='rgba(30,40,35,.55)';c.font=`700 ${Math.max(9,D*.3)|0}px Manrope,system-ui`;c.fillText(lab,Math.max(x+D*.6,8),y+D*.62)}}
+function crow(c,x,y,s,t,ph=0){c.save();c.translate(x,y);c.scale(s,s);c.fillStyle=c.strokeStyle='#15171a';c.lineWidth=2;
+ c.beginPath();c.moveTo(-3,0);c.lineTo(-4,-10);c.moveTo(4,0);c.lineTo(3,-10);c.stroke();
+ c.beginPath();c.ellipse(0,-20,17,11,-.15,0,7);c.fill();c.beginPath();c.moveTo(-13,-22);c.lineTo(-32,-14);c.lineTo(-28,-25);c.fill();
+ c.fillStyle='#7d8288';c.beginPath();c.ellipse(1,-21,11,7,-.1,0,7);c.fill();
+ const b=Math.max(0,Math.sin(t*3+ph))*8;c.fillStyle='#15171a';c.beginPath();c.arc(15,-30+b,7,0,7);c.fill();
+ c.fillStyle='#3b3f45';c.beginPath();c.moveTo(20,-32+b);c.lineTo(31,-27+b);c.lineTo(20,-26+b);c.fill();
+ c.fillStyle='#d0d6dc';c.beginPath();c.arc(17,-32+b,1.4,0,7);c.fill();c.restore()}
+function flyer(c,x,y,t){const f=Math.sin(t*9)*7;c.strokeStyle='#1d2024';c.lineWidth=2.5;c.lineCap='round';c.beginPath();c.moveTo(x-14,y-f);c.quadraticCurveTo(x-6,y-4,x,y);c.quadraticCurveTo(x+6,y-4,x+14,y-f);c.stroke()}
+function mouse(c,x,y,s,t,ir){c.save();c.translate(x,y);c.scale(s,s);const k=ir?'#e3f0e5':'#6c5f55';c.strokeStyle=k;c.fillStyle=k;c.lineWidth=1.6;
+ c.beginPath();c.moveTo(12,-5);c.bezierCurveTo(26,-2,30,-14,42,-8);c.stroke();
+ const r=Math.sin(t*22)*3;c.beginPath();c.moveTo(-6,-2);c.lineTo(-9+r,2);c.moveTo(6,-2);c.lineTo(3-r,2);c.stroke();
+ c.beginPath();c.ellipse(0,-8,14,7.5,0,0,7);c.fill();c.beginPath();c.ellipse(-14,-10,7,5,-.2,0,7);c.fill();
+ c.beginPath();c.arc(-10,-16,4,0,7);c.fill();c.fillStyle='#c99a8f';c.beginPath();c.arc(-10,-16,2,0,7);c.fill();
+ c.fillStyle='#111';c.beginPath();c.arc(-16,-11,1.3,0,7);c.fill();c.restore()}
+function fox(c,x,y,s){c.save();c.translate(x,y);c.scale(s,s);c.fillStyle=c.strokeStyle='#e6f2e8';c.lineWidth=4;c.lineCap='round';
+ [[-14,0],[-8,0],[12,0],[18,0]].forEach(([a])=>{c.beginPath();c.moveTo(a,-14);c.lineTo(a,0);c.stroke()});
+ c.beginPath();c.ellipse(2,-22,24,11,0,0,7);c.fill();c.beginPath();c.ellipse(-38,-22,22,8,.3,0,7);c.fill();
+ c.beginPath();c.moveTo(22,-28);c.lineTo(42,-24);c.lineTo(28,-16);c.fill();c.beginPath();c.moveTo(24,-30);c.lineTo(27,-42);c.lineTo(32,-30);c.fill();
+ c.fillStyle='#fff';c.shadowColor='#fff';c.shadowBlur=8;c.beginPath();c.arc(33,-26,2.2,0,7);c.fill();c.restore()}
+function sWide(c,t,night){sky(c,night);if(!night)clouds(c,t);snow(c,night,150);
+ [[150,172,330,14,'Р1'],[130,194,370,18,'Р2'],[110,219,410,22,'Р3'],[85,249,460,27,'Р4'],[55,285,520,33,'Р5']].forEach(b=>bag(c,b[0],b[1],b[2],b[3],night,b[4]));
+ const d=[];if(night){fox(c,470,345,1.1);if(AI)box(c,400,300,128,52,'лиса 0.89','#3fbf7f');d.push('лиса');return d}
+ const x=(t*55)%1100-150,y=70+Math.sin(t*1.5)*12;if(x>-30&&x<670){flyer(c,x,y,t);if(AI)box(c,x-18,y-14,36,24,'птица 0.91');d.push('птица')}return d}
+function sMouse(c,t){sky(c);clouds(c,t);snow(c,false,120);bag(c,-40,124,760,40,false,'Р2');bag(c,-60,168,800,120,false,'Р1');
+ const ph=t%9;if(ph<4.5){const x=690-ph*175;mouse(c,x,322,1.5,t);if(AI)box(c,x-36,286,110,44,'мышь 0.88','#f0a030');return['мышь']}return[]}
+function sCrow(c,t,n=1){sky(c);clouds(c,t);snow(c,false,140);bag(c,-30,118,700,28,false,'Р5');bag(c,-30,146,700,36,false,'Р4');bag(c,-50,188,760,112,false,'Р3');
+ c.strokeStyle='#3a3f3a';c.lineWidth=2;c.beginPath();c.moveTo(300,222);c.lineTo(312,226);c.moveTo(318,214);c.lineTo(322,224);c.stroke();
+ const xs=[330,420,215].slice(0,n);xs.forEach((x,i)=>{crow(c,x,194,1.5,t,i*1.7);if(AI)box(c,x-52,128,104,72,i==0?`ворона 0.${94-i*2}`:'')});
+ if(AI){box(c,292,206,40,26,'',' #e5484d'.trim())}return xs.map(()=> 'ворона')}
+function sTherm(c,t){const g=c.createLinearGradient(0,0,0,360);g.addColorStop(0,'#140a28');g.addColorStop(1,'#26113f');c.fillStyle=g;c.fillRect(0,0,640,360);
+ c.fillStyle='#1d1446';c.fillRect(0,230,640,130);
+ const tb=(x,y,L,D)=>{const q=c.createLinearGradient(0,y,0,y+D);q.addColorStop(0,'#3b2f9e');q.addColorStop(1,'#241c6e');c.fillStyle=q;c.beginPath();c.roundRect(x,y,L,D,D/2);c.fill()};
+ tb(-40,110,700,46);tb(-60,170,760,120);
+ c.save();c.beginPath();c.roundRect(-60,170,760,120,60);c.clip();const p=1+Math.sin(t*2)*.04,rg=c.createRadialGradient(170,225,4,170,225,110*p);
+ rg.addColorStop(0,'#fff7c8');rg.addColorStop(.2,'#ffd23a');rg.addColorStop(.45,'#ff6a2b');rg.addColorStop(.75,'rgba(190,40,120,.55)');rg.addColorStop(1,'rgba(90,30,140,0)');c.fillStyle=rg;c.fillRect(0,100,640,220);c.restore();
+ const sg=c.createLinearGradient(0,40,0,320);['#fff7c8','#ffd23a','#ff6a2b','#b52a78','#3b2f9e','#140a28'].forEach((s,i)=>sg.addColorStop(i/5,s));c.fillStyle=sg;c.fillRect(604,40,12,280);
+ c.fillStyle='#fff';c.font='600 12px Manrope,system-ui';c.fillText('20°',572,50);c.fillText('8°',580,322);
+ c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.moveTo(150,225);c.lineTo(190,225);c.moveTo(170,205);c.lineTo(170,245);c.stroke();c.beginPath();c.arc(170,225,12,0,7);c.stroke();
+ if(AI)box(c,90,176,160,100,'очаг 19.4 °C','#e5484d');c.fillStyle='#fff';c.fillText('Р2 · 10 м',182,300);return['очаг']}
+function grains(c,w,h,Rr){c.fillStyle='#8c6a35';c.fillRect(0,0,w,h);for(let i=0;i<1150;i++){const x=Rr()*w,y=Rr()*h,a=Rr()*3.14,rx=9+Rr()*4,ry=5+Rr()*2;c.save();c.translate(x,y);c.rotate(a);
+ c.fillStyle=`hsl(${35+Rr()*9},${48+Rr()*14}%,${38+Rr()*22}%)`;c.beginPath();c.ellipse(0,0,rx,ry,0,0,7);c.fill();c.strokeStyle='rgba(70,40,10,.35)';c.beginPath();c.moveTo(-rx*.7,0);c.lineTo(rx*.7,0);c.stroke();
+ c.fillStyle='rgba(255,240,205,.22)';c.beginPath();c.ellipse(-rx*.2,-ry*.35,rx*.5,ry*.3,0,0,7);c.fill();c.restore()}}
+function weevil(c,x,y,s,a){c.save();c.translate(x,y);c.rotate(a);c.scale(s,s);c.strokeStyle='#26140a';c.lineWidth=1.5;c.lineCap='round';
+ for(const k of[-1,1]){for(const d of[-6,-1,5]){c.beginPath();c.moveTo(d,0);c.lineTo(d+2,k*8);c.lineTo(d+5,k*12);c.stroke()}c.beginPath();c.moveTo(-18,0);c.lineTo(-20,k*5);c.lineTo(-24,k*7);c.stroke()}
+ c.lineWidth=2.2;c.beginPath();c.moveTo(-12,0);c.lineTo(-22,0);c.stroke();
+ const g=c.createLinearGradient(0,-6,0,6);g.addColorStop(0,'#6b3a1c');g.addColorStop(1,'#24120a');c.fillStyle=g;c.beginPath();c.ellipse(4,0,11,5.8,0,0,7);c.fill();
+ c.fillStyle='#331c0e';c.beginPath();c.ellipse(-8,0,5.5,4.3,0,0,7);c.fill();c.beginPath();c.arc(-12.5,0,2.3,0,7);c.fill();
+ c.fillStyle='rgba(190,95,40,.8)';[[0,-2.7],[0,2.7],[9,-2.4],[9,2.4]].forEach(([u,v])=>{c.beginPath();c.ellipse(u,v,2.4,1.5,0,0,7);c.fill()});
+ c.strokeStyle='rgba(0,0,0,.45)';c.lineWidth=.8;c.beginPath();c.moveTo(-6,0);c.lineTo(15,0);c.stroke();c.restore()}
+function trib(c,x,y,s,a){c.save();c.translate(x,y);c.rotate(a);c.scale(s,s);c.strokeStyle='#3a1a08';c.lineWidth=1.4;c.lineCap='round';
+ for(const k of[-1,1]){for(const d of[-6,0,6]){c.beginPath();c.moveTo(d,0);c.lineTo(d+1,k*8);c.lineTo(d+4,k*11);c.stroke()}c.beginPath();c.moveTo(-14,k*2);c.lineTo(-19,k*5);c.stroke();c.fillStyle='#3a1a08';c.beginPath();c.arc(-19.5,k*5.3,1.4,0,7);c.fill()}
+ const g=c.createLinearGradient(0,-5,0,5);g.addColorStop(0,'#a2532a');g.addColorStop(1,'#5a2810');c.fillStyle=g;c.beginPath();c.roundRect(-3,-5,20,10,4);c.fill();
+ c.fillStyle='#6a3014';c.beginPath();c.roundRect(-11,-5.5,8,11,3);c.fill();c.beginPath();c.ellipse(-13.5,0,3,3.8,0,0,7);c.fill();
+ c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=.7;[-2.5,0,2.5].forEach(v=>{c.beginPath();c.moveTo(-1,v);c.lineTo(15,v);c.stroke()});c.restore()}
+function moth(c,x,y,s,a){c.save();c.translate(x,y);c.rotate(a);c.scale(s,s);
+ for(const k of[-1,1]){c.fillStyle='#c2a878';c.beginPath();c.moveTo(-10,0);c.lineTo(14,k*10);c.lineTo(19,k*2);c.lineTo(-6,k*1);c.closePath();c.fill();
+  c.strokeStyle='rgba(120,95,55,.7)';c.lineWidth=.7;for(let i=0;i<8;i++){c.beginPath();c.moveTo(14+i*.6,k*(10-i));c.lineTo(17+i*.6,k*(11-i));c.stroke()}
+  c.strokeStyle='#5a4428';c.lineWidth=.9;c.beginPath();c.moveTo(-11,0);c.quadraticCurveTo(-20,k*3,-24,k*10);c.stroke()}
+ c.fillStyle='#7d6440';c.beginPath();c.ellipse(2,0,11,2.8,0,0,7);c.fill();c.restore()}
+function probe(bug,n,lab,seed,name){const cv=document.createElement('canvas');cv.width=480;cv.height=320;const c=cv.getContext('2d'),Rr=rng(seed);grains(c,480,320,Rr);
+ const fn={weevil,trib,moth}[bug],r=bug=='moth'?30:17,pos=[];for(let i=0;i<n;i++){const x=55+Rr()*370,y=60+Rr()*200;pos.push([x,y]);fn(c,x,y,bug=='moth'?1.2:.66,Rr()*6.28)}
+ pos.forEach(([x,y],i)=>box(c,x-r,y-r,2*r,2*r,i<2?name:'','#3fbf7f'));
+ const vg=c.createRadialGradient(240,160,120,240,160,300);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.55)');c.fillStyle=vg;c.fillRect(0,0,480,320);
+ c.fillStyle='#fff';c.font='600 12px Manrope,system-ui';c.fillText(lab+' · макро ×20',12,306);c.fillText('найдено: '+n,400,306);return cv.toDataURL('image/jpeg',.86)}
+function snap(fn,t,hudTxt){const cv=document.createElement('canvas');cv.width=640;cv.height=360;const c=cv.getContext('2d');fn(c,t);c.fillStyle='#fff';c.font='600 13px Manrope,system-ui';c.fillText(hudTxt,12,348);return cv.toDataURL('image/jpeg',.86)}
+const IMG={};
+function makeImgs(){['crow','crow3','pigeon','rat','mouse','fox','dog'].forEach(k=>IMG[k]='img/'+k+'.jpg')}
+const LIVE={};['wide','bag','crow','therm'].forEach(k=>{const im=new Image();im.onload=()=>{LIVE[k]=im};im.src='img/live-'+k+'.jpg'});
+function photoCam(c,im,t,bx){const z=1.07,ox=(Math.sin(t*.07)*.5+.5)*(z-1)*640,oy=(Math.cos(t*.05)*.5+.5)*(z-1)*360;c.drawImage(im,-ox,-oy,640*z,360*z);
+ if(AI)bx.forEach(([a,b,e,f,l,col])=>box(c,a*640*z-ox,Math.max(b*360*z-oy,30),(e-a)*640*z,(f-b)*360*z,l,col));return bx.map(x=>x[4])}
+function makeImgsOld(){const old=AI;AI=true;
+ IMG.rat=snap(c=>{sky(c,true);snow(c,true,120);bag(c,-60,150,800,130,true,'Р1');mouse(c,330,330,3,0,true);box(c,240,262,190,78,'крыса 0.90','#f0a030')},0,'CAM-02 · ИК · '+hhmm(NOW-3.1*36e5));
+ IMG.pigeon=snap(c=>{sky(c);snow(c,false,140);bag(c,-30,150,700,40,false,'Р4');bag(c,-50,195,760,110,false,'Р5');[[250,0],[300,1],[380,2],[440,3]].forEach(([x,i])=>{c.save();c.filter='grayscale(1) brightness(1.9)';crow(c,x,200,.9,i);c.restore()});box(c,215,150,265,56,'голуби 0.87')},0,'CAM-01 · '+hhmm(NOW-9.3*36e5));
+ IMG.dog=snap(c=>{sky(c);snow(c,false,150);bag(c,40,200,600,70,false,'Р4');c.save();c.filter='sepia(1) saturate(3) brightness(.55)';fox(c,330,330,1.6);c.restore();box(c,230,250,190,86,'собака 0.91')},0,'CAM-01 · '+hhmm(NOW-30*36e5));
+ IMG.crow=snap((c,t)=>sCrow(c,t,1),1.2,'CAM-03 · '+hhmm(NOW-.08*36e5));IMG.crow3=snap((c,t)=>sCrow(c,t,3),.4,'CAM-03 · '+hhmm(NOW-6.1*36e5));
+ IMG.mouse=snap(sMouse,2,'CAM-02 · '+hhmm(NOW-20.7*36e5));IMG.fox=snap((c,t)=>sWide(c,t,true),0,'CAM-01 · ИК · '+hhmm(NOW-11.5*36e5));AI=old}
+
+/* ---------- cameras ---------- */
+function liveWide(c,t){if(!LIVE.wide)return sWide(c,t,false);photoCam(c,LIVE.wide,t,[]);const x=(t*55)%1100-150,y=70+Math.sin(t*1.5)*12;if(x>-30&&x<670){flyer(c,x,y,t);if(AI)box(c,x-18,y-14,36,24,'птица 0.91');return['птица']}return[]}
+function liveTherm(c,t){if(!LIVE.therm)return sTherm(c,t);photoCam(c,LIVE.therm,0,[]);const z=1.07,hx=.22*640*z-(.5)*(z-1)*640,hy=.6*360*z-(z-1)*360;
+ const sg=c.createLinearGradient(0,40,0,320);['#fff7c8','#ffd23a','#ff6a2b','#b52a78','#3b2f9e','#140a28'].forEach((s,i)=>sg.addColorStop(i/5,s));c.fillStyle=sg;c.fillRect(604,40,12,280);
+ c.fillStyle='#fff';c.font='600 12px Manrope,system-ui';c.fillText('20°',574,50);c.fillText('8°',582,322);
+ const p=10+Math.sin(t*3)*2;c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.moveTo(hx-22,hy);c.lineTo(hx+22,hy);c.moveTo(hx,hy-22);c.lineTo(hx,hy+22);c.stroke();c.beginPath();c.arc(hx,hy,p,0,7);c.stroke();
+ if(AI)box(c,hx-80,hy-55,160,110,'очаг 19.4 °C','#e5484d');return['очаг']}
+const CAMS=[{id:'CAM-01',name:'Обзор площадки',draw:liveWide,bag:null,res:'2560×1440',fps:15},
+ {id:'CAM-02',name:'Рукава 1–2',draw:(c,t)=>LIVE.bag?photoCam(c,LIVE.bag,t,[]):sMouse(c,t),bag:1,res:'1920×1080',fps:15},
+ {id:'CAM-03',name:'Рукава 3–5',draw:(c,t)=>LIVE.crow?photoCam(c,LIVE.crow,t,[[.2,.085,.6,.879,'ворона 0.94']]):sCrow(c,t,1),bag:3,res:'1920×1080',fps:15},
+ {id:'CAM-04',name:'Тепловизор · рукав 2',draw:liveTherm,bag:2,res:'640×480',fps:9}];
+let cur=2;
+function drawCam(cv,i,t){const c=cv.getContext('2d'),k=cv.width/640,cam=CAMS[i];c.setTransform(k,0,0,k,0,0);const d=cam.draw(c,t);
+ for(let j=0;j<90;j++){c.fillStyle=Math.random()<.5?'rgba(255,255,255,.07)':'rgba(0,0,0,.08)';c.fillRect(Math.random()*640,Math.random()*360,2,2)}
+ c.fillStyle='rgba(0,0,0,.45)';c.fillRect(0,0,640,26);c.fillStyle='#fff';c.font='700 12px Manrope,system-ui';c.fillText(cam.id+' · '+cam.name,10,17);
+ const ts=new Date().toLocaleString('ru-RU');c.fillText(ts,630-c.measureText(ts).width,17);
+ if((t*2|0)%2){c.fillStyle='#e5484d';c.beginPath();c.arc(14,40,5,0,7);c.fill();c.fillStyle='#fff';c.fillText('REC',24,44)}
+ if(AI){const l='AI: '+(d.length?d.length+' объект'+(d.length>1?'а':''):'объектов нет');c.fillStyle='rgba(0,0,0,.5)';const w=c.measureText(l).width+14;c.fillRect(630-w,334,w,20);c.fillStyle=d.length?'#e8a33d':'#9aab9f';c.fillText(l,637-w,348)}}
+let VIEW='overview',lastF=0;
+function loop(ts){requestAnimationFrame(loop);if(document.hidden||ts-lastF<85)return;lastF=ts;const t=ts/1000;
+ if(VIEW=='cameras'){drawCam($('#big'),cur,t);$$('#cList canvas').forEach((cv,i)=>{if(((ts/85)|0)%4==i)drawCam(cv,i,t)})}
+ else if(VIEW=='overview')drawCam($('#prev'),2,t)}
+
+/* ---------- charts ---------- */
+const CH=new Map(),ro=new ResizeObserver(es=>{for(const e of es){const f=CH.get(e.target);f&&f()}});
+function chart(el,fn){CH.set(el,()=>fn(el));ro.observe(el);fn(el)}
+function showTip(e,html){tip.innerHTML=html;tip.style.display='block';const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+'px';tip.style.top=Math.min(innerHeight-h-8,e.clientY+14)+'px'}
+function lineSvg(s,o){const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;const P={l:W<520?38:48,r:12,t:12,b:24};
+ const all=o.series.flatMap(x=>x.v);let lo=Math.min(...all),hi=Math.max(...all);const pd=(hi-lo)*.12||1;lo-=pd;hi+=pd;
+ const n=o.series[0].v.length,X=i=>P.l+i*(W-P.l-P.r)/(n-1),Y=v=>P.t+(hi-v)*(H-P.t-P.b)/(hi-lo);let g='';
+ for(const b of o.bands||[]){const a=Math.max(lo,b.f),z=Math.min(hi,b.to);if(z>a)g+=`<rect x="${P.l}" y="${Y(z)}" width="${W-P.l-P.r}" height="${Y(a)-Y(z)}" fill="${b.c}" opacity=".13"/>`}
+ for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${P.l-6}" y="${Y(v)+4}" class="ax" text-anchor="end">${o.ax(v)}</text>`}
+ const step=W<520?2:1;(o.xl||[]).forEach(([i,l],k)=>{if(k%step)return;g+=`<text x="${X(i)}" y="${H-6}" class="ax" text-anchor="middle">${l}</text>`});
+ o.series.forEach(sr=>{const d=sr.v.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('');
+  if(o.series.length==1)g+=`<path d="${d}L${X(n-1)} ${H-P.b}L${X(0)} ${H-P.b}Z" fill="${sr.c}" opacity=".12"/>`;
+  g+=`<path d="${d}" fill="none" stroke="${sr.c}" stroke-width="2.2" stroke-linejoin="round"/>`});
+ if(o.series.length==1){const v=o.series[0].v[n-1];g+=`<circle cx="${X(n-1)}" cy="${Y(v)}" r="4.5" fill="${o.series[0].c}" stroke="#15221d" stroke-width="2"/>`}
+ g+=`<line class="gd" x1="0" x2="0" y1="${P.t}" y2="${H-P.b}" style="display:none"/>`;s.innerHTML=g;const gd=s.querySelector('.gd');
+ s.onpointermove=e=>{const r=s.getBoundingClientRect(),i=Math.max(0,Math.min(n-1,Math.round((e.clientX-r.left-P.l)/(W-P.l-P.r)*(n-1))));gd.setAttribute('x1',X(i));gd.setAttribute('x2',X(i));gd.style.display='';
+  showTip(e,`<b>${o.lab(i)}</b>`+o.series.map(sr=>`<div><i style="background:${sr.c}"></i>${sr.name?sr.name+': ':''}${o.fmt(sr.v[i])}</div>`).join(''))};
+ s.onpointerleave=()=>{gd.style.display='none';tip.style.display='none'}}
+function barSvg(s,o){const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;const P={l:30,r:8,t:10,b:24},n=o.data.length;
+ const tot=o.data.map(d=>o.keys.reduce((a,k)=>a+d[k],0)),mx=Math.max(...tot,1),bw=(W-P.l-P.r)/n,Y=v=>(H-P.t-P.b)*v/mx;let g='';
+ for(let k=0;k<=3;k++){const v=Math.round(mx*k/3),y=H-P.b-Y(v);g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${y}" y2="${y}" class="gl"/><text x="${P.l-6}" y="${y+4}" class="ax" text-anchor="end">${v}</text>`}
+ o.data.forEach((d,i)=>{let y=H-P.b;o.keys.forEach((k,j)=>{const h=Y(d[k]);if(h>0){y-=h;g+=`<rect x="${P.l+i*bw+bw*.15}" y="${y}" width="${bw*.7}" height="${h}" fill="${o.cols[j]}" rx="1.5"/>`}});
+  g+=`<rect class="hit" data-i="${i}" x="${P.l+i*bw}" y="${P.t}" width="${bw}" height="${H-P.t-P.b}" fill="transparent"/>`;
+  const ev=n>10?(W<520?7:5):1;if(i%ev==0||i==n-1)g+=`<text x="${P.l+i*bw+bw/2}" y="${H-6}" class="ax" text-anchor="middle">${o.lab(i,1)}</text>`});
+ s.innerHTML=g;s.onpointermove=e=>{const i=e.target.dataset&&e.target.dataset.i;if(i==null){tip.style.display='none';return}const d=o.data[i];
+  showTip(e,`<b>${o.lab(+i)}</b>`+o.keys.map((k,j)=>`<div><i style="background:${o.cols[j]}"></i>${o.names[j]}: ${d[k]}</div>`).join(''))};s.onpointerleave=()=>tip.style.display='none'}
+const spark=(v,c)=>{const lo=Math.min(...v),hi=Math.max(...v),r=hi-lo||1;return`<svg viewBox="0 0 100 28" preserveAspectRatio="none" class="sp"><path d="${v.map((x,i)=>(i?'L':'M')+(i*100/(v.length-1)).toFixed(1)+' '+(26-(x-lo)/r*24).toFixed(1)).join('')}" fill="none" stroke="${c}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`};
+const xl24=()=>[0,24,48,72,95].map(i=>[i,hhmm(NOW-(N-1-i)*9e5)]);
+
+/* ---------- overview ---------- */
+function overview(){const s=BAGS.map(b=>bagSt(b.id));$('#kOk').textContent=s.filter(x=>x=='ok').length;$('#kWarn').textContent=s.filter(x=>x=='warning').length;
+ $('#kCrit').textContent=s.filter(x=>x=='critical').length;$('#kEv').textContent=EV.filter(e=>e.h<24).length;$('#kTon').textContent=nf(BAGS.reduce((a,b)=>a+b.t,0))+' т';
+ const cls=(m,v)=>m=='t'?(v>=18?'c':v>=15?'w':''):m=='h'?(v>=75?'c':v>=70?'w':''):(v<800||v>=4500?'c':v>=3500?'w':'');
+ $('#scheme').innerHTML=BAGS.map((b,i)=>{const p=PTS.filter(x=>x.b==b.id),tM=Math.max(...p.map(x=>x.t)),hM=Math.max(...p.map(x=>x.h)),cP=p.reduce((a,x)=>Math.abs(x.co2-2400)>Math.abs(a.co2-2400)?x:a),cam=CAMS.find(c=>c.bag==b.id);
+  return`<button class="bc" data-bag="${b.id}" style="--sc:${COL[s[i]]}">${bagPhoto(b,p,cam,s[i],i%2==1)}
+  <div class="bm"><div>T макс<b class="${cls('t',tM)}">${nf(tM,1)} °C</b></div><div>Влажность<b class="${cls('h',hM)}">${hM} %</b></div><div>CO₂<b class="${cls('c',cP.co2)}">${nf(cP.co2)}</b></div></div>
+  <div class="bs"><i style="background:${COL[s[i]]}"></i>${SHORT[b.id]}</div>
+  <div class="bf"><span>${days(b.filled)} дн. хранения${cam?' · '+cam.id:''}</span><span>Подробнее →</span></div></button>`}).join('');
+ $('#feed').innerHTML=EV.map((e,i)=>`<button class="ev ${e.s}" data-ev="${i}">${e.img?`<img src="${IMG[e.img]}" alt="">`:''}<div><time>${hhmm(NOW-e.h*36e5)} · ${ago(e.h)} · ${e.src}</time><p>${e.txt}</p></div></button>`).join('');
+ const d=DET[0];$('#lastDet').innerHTML=`<h2><span data-i="lastDet">Последнее обнаружение</span><span class="sp1"></span><button class="lnk" data-go="pests">Все →</button></h2><img src="${IMG[d.img]}" alt="${d.sp}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;cursor:zoom-in" data-det="0"><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px"><b>${d.sp}</b>${pill(d.s)}</div><div class="small" style="margin-top:4px">${d.src} · ${d.n} · ${ago(d.h)}</div>`;
+ const b0=BAGS.map(b=>b.filled).sort()[0];
+ $('#siteKv').innerHTML=[['Регион','Акмолинская обл.'],['Рукава','5 шт · '+nf(BAGS.reduce((a,b)=>a+b.t,0))+' т'],['Датчики T/H/CO₂','15'],['Камеры','3 ИК + тепловизор'],['Отпугиватели','5 · свет + звук'],['Связь','LoRaWAN → 4G'],['Питание','солнечная панель 200 Вт'],['Работает','с '+new Date(b0).toLocaleDateString('ru-RU')+' · '+days(b0)+' дн.']].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+ $('#bdS').textContent=PTS.filter(p=>st(p)!='ok').length;$('#bdP').textContent=DET.filter(d=>d.h<24&&d.s!='info').length}
+
+/* sensor spots on the bag photo: 10 m near end, 50 m far end (perspective) */
+const SPOT={10:[.24,.52,18],30:[.55,.4,14],50:[.8,.29,11]};
+function bagPhoto(b,p,cam,s,mir,big){return`<div class="bph${mir?' mir':''}"><img src="img/bag.jpg" alt="Рукав ${b.id}">
+ <div class="top">${pill(s)}</div>
+ ${p.map(x=>{const q=st(x),[sx,sy,r]=SPOT[x.pos],X=mir?1-sx:sx;return`<span class="sd" style="left:${X*100}%;top:${sy*100}%"><em>${nf(x.t,1)}°<small>${x.pos} м</small></em><i class="${q}" style="width:${r}px;height:${r}px;background:${COL[q]}"></i></span>`}).join('')}
+ <div class="nm"><b>Рукав ${b.id}</b><small>${b.crop} · ${b.t} т · ${b.len} м</small></div></div>`}
+/* ---------- drawer ---------- */
+function openBag(id){const b=BAGS.find(x=>x.id==id),s=bagSt(id),pts=PTS.filter(p=>p.b==id);
+ $('#drawer').innerHTML=`<button class="x" data-close>×</button><h3>Рукав ${id}</h3>${pill(s)}
+ <div style="margin:14px -20px 0">${bagPhoto(b,pts,CAMS.find(c=>c.bag==id),s,false)}</div>
+ <div class="diag" style="margin-top:12px"><b>${SHORT[id]}</b>${REC[id]}</div>
+ <h4>Паспорт</h4><dl class="kv">${[['Культура',b.crop],['Масса',b.t+' т'],['Длина / диаметр',b.len+' м / 2,7 м'],['Заложен',new Date(b.filled).toLocaleDateString('ru-RU')],['Дней хранения',days(b.filled)],['Влажность при закладке',nf(b.moist,1)+' %'],['Датчики','3 точки: 10, 30, 50 м']].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+ <h4>Сейчас</h4><table class="tb"><thead><tr><th>Точка</th><th class="n">T</th><th class="n">H</th><th class="n">CO₂</th><th class="n">Бат.</th></tr></thead><tbody>${pts.map(p=>`<tr><td>${p.pos} м ${pill(st(p))}</td><td class="n">${nf(p.t,1)}°</td><td class="n">${p.h}%</td><td class="n">${nf(p.co2)}</td><td class="n">${nf(p.bat,1)} В</td></tr>`).join('')}</tbody></table>
+ <h4>CO₂ за 24 часа</h4><div class="fig sm"><svg id="dCh"></svg></div>
+ <h4>Рекомендация</h4><div class="diag">${REC[id]}</div>
+ <h4>События</h4><div class="feed">${EV.filter(e=>e.bag==id).map(e=>`<div class="ev ${e.s}">${e.img?`<img src="${IMG[e.img]}" alt="">`:''}<div><time>${ago(e.h)} · ${e.src}</time><p>${e.txt}</p></div></div>`).join('')||'<div class="empty">Событий нет</div>'}</div>
+ <div class="ctrl"><button class="btn gold" data-sens="${id}">Датчики рукава</button>${CAMS.findIndex(c=>c.bag==id)>=0?`<button class="btn" data-cam="${CAMS.findIndex(c=>c.bag==id)}">Камера</button>`:''}</div>`;
+ $('#ov').classList.add('on');$('#drawer').classList.add('on');
+ const cs=['#ff8a5b','#5aa9e6','#c3a6ff'];chart($('#dCh'),s=>lineSvg(s,{series:pts.map((p,i)=>({v:p.C,c:cs[i],name:p.pos+' м'})),ax:v=>nf(v),fmt:v=>nf(v)+' ppm',lab:i=>hhmm(NOW-(N-1-i)*9e5),xl:xl24().filter((_,i)=>i%2==0)}))}
+function closeAll(){$('#ov').classList.remove('on');$('#drawer').classList.remove('on');$('#lb').classList.remove('on')}
+function openDet(i){const d=DET[i];$('#lbc').innerHTML=`<button class="x" data-close>×</button><img src="${IMG[d.img]}" alt="${d.sp}"><div class="in"><h3>${d.sp}</h3><div class="lat">${d.lat}</div>${pill(d.s)}
+ <dl class="kv" style="margin-top:14px">${[['Источник',d.src],['Рукав',d.bag?'Рукав '+d.bag+(d.pt?' · '+[10,30,50][d.pt-1]+' м':''):'периметр'],['Время',hhmm(NOW-d.h*36e5)+' · '+ago(d.h)],['Количество',d.n],['Реакция',d.re],['Уверенность AI',Math.round(d.conf*100)+' %']].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+ <div class="diag"><b>Что делать</b>${d.act}</div></div>`;$('#ov').classList.add('on');$('#lb').classList.add('on')}
+function openImg(src,t){$('#lbc').innerHTML=`<button class="x" data-close>×</button><img src="${src}" alt=""><div class="in"><h3>Снимок</h3><div class="small">${t}</div></div>`;$('#ov').classList.add('on');$('#lb').classList.add('on')}
+
+/* ---------- sensors ---------- */
+let sSel='2-1',sMet='T',sF='all';
+const MET={T:{n:'Температура',u:'°C',d:1,c:'#ff8a5b',bands:[{f:15,to:18,c:'#f0a030'},{f:18,to:99,c:'#e5484d'}]},
+ H:{n:'Влажность',u:'%',d:0,c:'#5aa9e6',bands:[{f:70,to:75,c:'#f0a030'},{f:75,to:100,c:'#e5484d'}]},
+ C:{n:'CO₂',u:'ppm',d:0,c:'#c3a6ff',bands:[{f:3500,to:4500,c:'#f0a030'},{f:4500,to:1e5,c:'#e5484d'},{f:0,to:800,c:'#e5484d'}]},
+ B:{n:'Батарея',u:'В',d:2,c:'#3fbf7f',bands:[{f:0,to:3.4,c:'#f0a030'}]}};
+function diag(p){if(p.k=='2-1')return['Очаг самосогревания','Температура выросла на 7 °C, CO₂ почти вдвое за 10 часов. Тепловизор CAM-04 видит нагрев 19,4 °C в зоне 0–20 м.'];
+ if(p.b==3)return['Прокол оболочки','CO₂ упал до атмосферного уровня ~6 часов назад, сразу после стаи ворон на камере CAM-03.'];
+ if(p.k=='4-3')return['Конденсат','Влажность выросла с 62 до 72 % за 8 часов при стабильной температуре.'];
+ if(p.k=='5-2')return['Низкий заряд','Батарея 3,2 В. Датчик работает, запас ~7 дней.'];return['Норма','Все показатели в пределах нормы для герметичного хранения.']}
+function sensors(){const p=PTS.find(x=>x.k==sSel),s=st(p);
+ $('#sTitle').textContent=`Рукав ${p.b} · точка ${p.p} (${p.pos} м)`;$('#sPill').innerHTML=pill(s);
+ $('#sBig').innerHTML=[['T',nf(p.t,1)+' °C','Температура'],['H',p.h+' %','Влажность'],['C',nf(p.co2)+' ppm','CO₂'],['B',nf(p.bat,1)+' В','Батарея']].map(([k,v,l])=>`<button class="bv ${k==sMet?'on':''}" data-met="${k}"><div class="v">${v}</div><div class="l">${l}</div></button>`).join('')+`<div class="bv"><div class="v">${p.rssi} дБм</div><div class="l">Сигнал LoRa</div></div><div class="bv"><div class="v">${nf(p.up,1)} %</div><div class="l">Онлайн за 30 дн.</div></div>`;
+ const [h,t]=diag(p);$('#sDiag').innerHTML=`<b class="c-${s=='critical'?'crit':s=='warning'?'warn':'ok'}">${h}</b>${t}`;
+ const m=MET[sMet];chart($('#sChart'),el=>lineSvg(el,{series:[{v:p[sMet],c:m.c}],bands:m.bands,ax:v=>nf(v,sMet=='B'?2:sMet=='T'?1:0),fmt:v=>nf(v,m.d)+' '+m.u,lab:i=>hhmm(NOW-(N-1-i)*9e5),xl:xl24()}));
+ $('#sFilt').innerHTML=[['all','Все'],...BAGS.map(b=>[String(b.id),'Рукав '+b.id]),['alarm','Только тревоги']].map(([k,l])=>`<button data-sf="${k}" class="${k==sF?'on':''}">${l}</button>`).join('');
+ const bags=BAGS.filter(b=>sF=='all'||(sF=='alarm'?bagSt(b.id)!='ok':b.id==sF));
+ $('#sGrid').innerHTML=bags.map(bagRow).join('')}
+const LIM={t:[15,18],h:[70,75],co2:[3500,4500]};
+function cls(k,v){if(k=='co2'&&v<800)return'c';if(k=='bat')return v<3.4?'w':'';const[w,c]=LIM[k];return v>=c?'c':v>=w?'w':''}
+function bagRow(b){const p=PTS.filter(x=>x.b==b.id),s=bagSt(b.id),L=b.len,W=560,x0=20,x1=W-20,X=m=>x0+(x1-x0)*m/L;
+ const al=p.filter(x=>st(x)!='ok').length;
+ const svg=`<svg class="sch" viewBox="0 0 ${W} 132" role="img" aria-label="Схема рукава ${b.id}">
+  <line x1="0" y1="104" x2="${W}" y2="104" stroke="#3a4a42" stroke-width="1"/>
+  <rect x="${x0}" y="52" width="${x1-x0}" height="52" rx="22" fill="#c9ccc4" stroke="#8e948d" stroke-width="1"/>
+  <rect x="${x0}" y="52" width="${x1-x0}" height="10" rx="5" fill="#dfe1da"/>
+  ${[0,10,20,30,40,50,L].map(m=>`<line x1="${X(m)}" y1="104" x2="${X(m)}" y2="109" stroke="#56645c"/><text x="${X(m)}" y="123" text-anchor="middle">${m}</text>`).join('')}
+  ${p.map(x=>{const q=st(x),c=q=='ok'?'#2f8a5f':COL[q],xx=X(x.pos);return`<g class="prb" data-sk="${x.k}">
+   <line class="rod" x1="${xx}" y1="30" x2="${xx}" y2="94" stroke="#5b6660" stroke-width="2.5"/>
+   <rect x="${xx-7}" y="22" width="14" height="10" rx="2" fill="#2a3530" stroke="${x.k==sSel?'var(--gold)':'#5b6660'}"/>
+   <circle cx="${xx}" cy="94" r="3.5" fill="${c}"/>
+   <text class="val" x="${xx}" y="14" text-anchor="middle" style="fill:${{c:COL.critical,w:COL.warning}[cls('t',x.t)]||'var(--text)'}">Т${x.p} ${nf(x.t,1)}°</text></g>`}).join('')}
+ </svg>`;
+ const tb=`<div class="stw"><table class="stb"><thead><tr><th>Датчик</th><th>Т, °C</th><th>Влажн., %</th><th>CO₂, ppm</th><th>Батарея</th><th>Сигнал</th></tr></thead><tbody>
+  ${p.map(x=>{const q=st(x);return`<tr data-sk="${x.k}" class="${x.k==sSel?'on':''}"><td><span class="dot" style="background:${COL[q]}"></span>Т${x.p} · ${x.pos} м</td>
+  <td class="${cls('t',x.t)}">${nf(x.t,1)}</td><td class="${cls('h',x.h)}">${x.h}</td><td class="${cls('co2',x.co2)}">${nf(x.co2)}</td><td class="${cls('bat',x.bat)}">${nf(x.bat,1)} В</td><td>${x.rssi} дБм</td></tr>`}).join('')}
+ </tbody></table></div>`;
+ return`<div class="srow ${s}"><div class="bh"><b>Рукав ${b.id}</b><small>${b.crop} · ${b.t} т · ${L} м · ${days(b.filled)} дн.</small>${pill(s)}<span class="sum">${al?SHORT[b.id]:'Отклонений нет'} · ${hhmm(NOW)}</span></div>
+ <div class="sbody">${svg}${tb}</div></div>`}
+
+/* ---------- cameras view ---------- */
+const snapsL=[];
+function camsView(){const c=CAMS[cur];$('#cTitle').textContent=c.id+' · '+c.name;
+ if(!$('#cList canvas'))$('#cList').innerHTML=CAMS.map((k,i)=>`<button class="ct" data-cam="${i}"><canvas class="cam" width="320" height="180"></canvas><div class="cap"><b>${k.id}</b><span>${k.name}</span></div></button>`).join('');
+ $$('#cList .ct').forEach((b,i)=>b.classList.toggle('on',i==cur));
+ $('#cInfo').innerHTML=[['Разрешение',c.res],['Кадров/с',c.fps],['Тип',c.id=='CAM-04'?'тепловизор':'день/ночь, ИК'],['Объекты AI','птицы, грызуны, звери, люди'],['Онлайн','99,4 % за 30 дн.']].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+ const ev=[...EV.filter(e=>e.src.startsWith(c.id))];if(c.id=='CAM-04')ev.push({h:1.2,s:'critical',txt:'Тепловой очаг 19,4 °C на рукаве 2 в зоне 0–20 м совпадает с данными датчика т.1.'});
+ $('#cFeed').innerHTML=ev.map(e=>`<div class="ev ${e.s}">${e.img?`<img src="${IMG[e.img]}" alt="">`:''}<div><time>${hhmm(NOW-e.h*36e5)} · ${ago(e.h)}</time><p>${e.txt}</p></div></div>`).join('')||'<div class="empty">За сутки событий нет</div>';
+ drawCam($('#big'),cur,performance.now()/1000);$$('#cList canvas').forEach((cv,i)=>drawCam(cv,i,performance.now()/1000))}
+
+/* ---------- pests ---------- */
+let pF='all';
+function pests(){const w=DET.filter(d=>d.h<168);
+ const cnt=k=>w.filter(d=>d.kind==k).length;
+ $('#pTiles').innerHTML=[[w.length,'детекций за 7 дней',''],[cnt('bird'),'птицы','warn'],[cnt('rodent'),'грызуны','warn'],[cnt('animal'),'звери',''],['3 с','реакция отпугивателя','ok']].map(([n,l,c])=>`<div class="tile ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+ const F=[['all','Все'],['bird','Птицы'],['rodent','Грызуны'],['animal','Звери']];
+ $('#pFilt').innerHTML=F.map(([k,l])=>`<button data-pf="${k}" class="${k==pF?'on':''}">${l} <span style="opacity:.6">${k=='all'?DET.length:DET.filter(d=>d.kind==k).length}</span></button>`).join('');
+ $('#gal').innerHTML=DET.map((d,i)=>[d,i]).filter(([d])=>pF=='all'||d.kind==pF).map(([d,i])=>`<button class="gc" data-det="${i}"><div class="im"><img src="${IMG[d.img]}" alt="${d.sp}">${pill(d.s)}</div><div class="bd"><h3>${d.sp} <i>${d.lat}</i></h3>
+ <div class="mt"><span>${d.src}${d.bag?' · Рукав '+d.bag:''}</span><span>${ago(d.h)}</span></div><div class="mt"><span>${d.n} · ${d.re}</span><span>AI ${Math.round(d.conf*100)} %</span></div><div class="conf"><b style="width:${d.conf*100}%"></b></div></div></button>`).join('');
+ $('#ref tbody').innerHTML=SPEC.map(r=>`<tr>${r.map((c,j)=>`<td>${j?c:'<b>'+c+'</b>'}</td>`).join('')}</tr>`).join('')}
+
+/* ---------- stats ---------- */
+const R2=rng(9),D30=Array.from({length:30},(_,d)=>{const late=d>=26;return{i:1+(R2()*3|0),w:(R2()*(late?4:2.4))|0,c:late?(R2()*2|0)+(d==29?1:0):(R2()<.12?1:0)}});
+D30[29]={i:2,w:5,c:4};
+const TMP=BAGS.map(b=>Array.from({length:30},(_,d)=>{let v=16.5-d*.16+(R2()-.5)*.3;if(b.id==2&&d>24)v+=(d-24)*1.25;if(b.id==5)v+=.6;return+v.toFixed(2)}));
+const HEAT=Array.from({length:7},(_,r)=>Array.from({length:24},(_,h)=>{const night=h<5||h>20?2.4:0,bird=(h>6&&h<10)||(h>15&&h<19)?2:0;return Math.max(0,Math.round(night+bird+R2()*1.6-.4))}));
+let per=30;
+function stats(){const d=D30.slice(-per),sum=k=>d.reduce((a,x)=>a+x[k],0),tot=sum('i')+sum('w')+sum('c');const lab=(i,s)=>{const dt=new Date(NOW-(per-1-i)*864e5);return s?dt.getDate()+'.'+String(dt.getMonth()+1).padStart(2,'0'):dt.toLocaleDateString('ru-RU',{day:'numeric',month:'long'})};
+ $('#stTiles').innerHTML=[[tot,'тревог за период',''],[sum('c'),'критичных','crit'],['38 мин','среднее время реакции',''],[nf(PTS.reduce((a,p)=>a+p.up,0)/15,1)+' %','датчики онлайн','ok'],[nf(per==30?14.6:4.9,1)+' т','потерь предотвращено*','ok']].map(([n,l,c])=>`<div class="tile ${c}"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+ chart($('#stBars'),s=>barSvg(s,{data:d,keys:['c','w','i'],cols:['#e5484d','#f0a030','#5aa9e6'],names:['критично','внимание','инфо'],lab}));
+ const types=[['Камеры: птицы',.26,'#e8a33d'],['CO₂: аномалия',.22,'#c3a6ff'],['Камеры: грызуны',.16,'#5aa9e6'],['Температура',.12,'#ff8a5b'],['Влажность',.1,'#3fbf7f'],['Камеры: звери',.07,'#d98a5b'],['Батарея и связь',.07,'#9aab9f']];
+ $('#stTypes').innerHTML=types.map(([n,f,c])=>`<div class="hb"><div class="t"><span>${n}</span><span>${Math.round(tot*f)}</span></div><div class="tr"><b style="width:${f/.26*100}%;background:${c}"></b></div></div>`).join('')+'<p class="small">* оценка модели по предотвращённым очагам; подтверждается пилотом.</p>';
+ const cs=['#3fbf7f','#ff8a5b','#5aa9e6','#c3a6ff','#e8a33d'];
+ chart($('#stTemp'),s=>lineSvg(s,{series:TMP.map((v,i)=>({v:v.slice(-per),c:cs[i],name:'Р'+(i+1)})),ax:v=>nf(v,0),fmt:v=>nf(v,1)+' °C',lab:i=>lab(i),xl:[0,.25,.5,.75,1].map(f=>{const i=Math.round(f*(per-1));return[i,lab(i,1)]})}));
+ $('#stTempL').innerHTML=cs.map((c,i)=>`<span><i style="background:${c}"></i>Рукав ${i+1}</span>`).join('');
+ const k=per/30,mx=Math.max(...HEAT.flat());$('#heat').innerHTML='<span></span>'+Array.from({length:24},(_,h)=>`<span style="text-align:center">${h%6?'':h}</span>`).join('')+
+  ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((dn,r)=>`<span>${dn}</span>`+HEAT[r].map((v,h)=>`<i title="${dn}, ${h}:00 — ${Math.round(v*k*4)} детекций" style="background:rgba(232,163,61,${(.08+.92*v/mx).toFixed(2)})"></i>`).join('')).join('');
+ $('#bagT tbody').innerHTML=BAGS.map((b,i)=>{const p=PTS.filter(x=>x.b==b.id),avg=f=>p.reduce((a,x)=>a+x[f],0)/3;return`<tr><td><b>Рукав ${b.id}</b></td><td>${b.crop}</td><td class="n">${b.t} т</td><td class="n">${days(b.filled)}</td><td class="n">${nf(avg('t'),1)} °C</td><td class="n">${nf(avg('co2'))}</td><td class="n">${Math.round([4,19,15,9,6][i]*k)}</td><td class="n">${Math.round([2,14,5,4,0][i]*k)}</td><td class="n">${nf(avg('up'),1)} %</td><td>${pill(bagSt(b.id))}</td></tr>`}).join('')}
+
+/* ---------- i18n ---------- */
+const KZ={tOv:'Шолу',tSe:'Датчиктер',tCa:'Камералар',tPe:'Зиянкестер',tSt:'Статистика',okB:'қалыпты жеңдер',warnB:'назар қажет',critB:'сыни',ev24:'тәуліктегі дабылдар',prot:'қорғаудағы астық',
+ scheme:'Жеңдер',clickBag:'карточканы басыңыз — толық ақпарат',alerts:'Дабылдар',liveCam:'Тікелей эфир',lastDet:'Соңғы анықтау',siteInfo:'Алаң туралы',h24:'соңғы 24 сағат',aiOn:'AI-анықтау',snap:'Сурет',fs:'Толық экран',
+ cEv:'Камера оқиғалары',snaps:'Суреттер',cAll:'Барлық камералар',pRef:'Зиянкестер анықтамалығы',stA:'Күндер бойынша дабылдар',stType:'Түрлері бойынша дабылдар',stT:'Астықтың орташа температурасы, °C',stHeat:'Зиянкестердің сағаттық белсенділігі',stBag:'Жеңдер бойынша жиынтық', demo:'AgroShield AI жұмыс прототипі: 5 жеңнен тұратын алаң, 15 датчик, 4 камера және 5 үркіткіш.'};
+let lang='ru';
+function applyLang(){$$('[data-i]').forEach(el=>{if(!el.dataset.ru)el.dataset.ru=el.textContent;el.textContent=lang=='kk'&&KZ[el.dataset.i]?KZ[el.dataset.i]:el.dataset.ru});document.documentElement.lang=lang=='kk'?'kk':'ru';$$('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.lang==lang))}
+
+/* ---------- routing & events ---------- */
+const VIEWS=['overview','sensors','cameras','pests','stats'],RENDER={overview,sensors,cameras:camsView,pests,stats};
+function show(v){if(!VIEWS.includes(v))v='overview';VIEW=v;$$('.view').forEach(s=>s.classList.toggle('on',s.id=='v-'+v));$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v==v));RENDER[v]();applyLang();try{localStorage.setItem('as-tab',v)}catch(e){}}
+function go(v){closeAll();show(v);try{history.replaceState(null,'','#'+v)}catch(e){}scrollTo(0,0)}
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+document.addEventListener('click',e=>{const a=e.target.closest('#nav a');if(a){e.preventDefault();go(a.dataset.v);return}const t=e.target.closest('[data-bag],[data-ev],[data-det],[data-go],[data-close],[data-sens],[data-cam],[data-met],[data-sf],[data-sk],[data-pf],[data-d],[data-lang],.snaps img');if(!t)return;const d=t.dataset;
+ if(d.close!=null)closeAll();else if(d.lang){lang=d.lang;applyLang()}
+ else if(d.bag)openBag(+d.bag);else if(d.det!=null)openDet(+d.det);else if(d.go)go(d.go);
+ else if(d.ev!=null){const ev=EV[+d.ev],i=DET.findIndex(x=>x.img==ev.img);if(i>=0)openDet(i);else if(ev.bag)openBag(ev.bag)}
+ else if(d.sens){sF=d.sens;sSel=PTS.find(p=>p.b==+d.sens&&st(p)!='ok')?.k||d.sens+'-1';go('sensors')}
+ else if(d.cam!=null){cur=+d.cam;if(VIEW=='cameras')camsView();else go('cameras')}
+ else if(d.met){sMet=d.met;sensors()}else if(d.sf){sF=d.sf;sensors()}else if(d.sk){sSel=d.sk;sensors();$('#v-sensors').scrollIntoView({behavior:'smooth'})}
+ else if(d.pf){pF=d.pf;pests()}else if(d.d){per=+d.d;$$('#stPer button').forEach(b=>b.classList.toggle('on',b==t));stats()}
+ else if(t.matches('.snaps img'))openImg(t.src,t.alt)});
+$('#ov').onclick=closeAll;$('#lb').onclick=e=>{if(e.target.id=='lb')closeAll()};addEventListener('keydown',e=>{if(e.key=='Escape')closeAll()});
+$('#aiT').onchange=e=>{AI=e.target.checked};
+$('#snapB').onclick=()=>{const c=CAMS[cur],t=c.id+' · '+new Date().toLocaleTimeString('ru-RU');snapsL.unshift({src:$('#big').toDataURL('image/jpeg',.85),t});$('#snaps').innerHTML=snapsL.map(s=>`<img src="${s.src}" alt="${s.t}" title="${s.t}">`).join('')};
+$('#fsB').onclick=()=>{const p=$('#player');try{(p.requestFullscreen||p.webkitRequestFullscreen).call(p)?.catch?.(()=>{})}catch(e){}};
+
+makeImgs();
+let start=location.hash.slice(1);if(!VIEWS.includes(start)){try{start=localStorage.getItem('as-tab')||'overview'}catch(e){start='overview'}}
+const updT=()=>$('#upd').textContent='обновлено '+new Date().toLocaleTimeString('ru-RU');updT();
+$('#bdS').textContent=PTS.filter(p=>st(p)!='ok').length;$('#bdP').textContent=DET.filter(d=>d.h<24&&d.s!='info').length;
+show(start);requestAnimationFrame(loop);
+setInterval(()=>{PTS.forEach(p=>{p.t=+(p.t+(Math.random()-.5)*.1+(p.k=='2-1'?.02:0)).toFixed(1);p.co2=Math.round(p.co2+(Math.random()-.5)*24+(p.k=='2-1'?4:0));p.T[N-1]=p.t;p.C[N-1]=p.co2});updT();
+ if(VIEW=='sensors'&&!$('#sGrid').matches(':hover'))sensors();if(VIEW=='overview')overview();applyLang()},6000);
+}
+</script>
+</body>
+</html>

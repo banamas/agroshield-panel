@@ -1,0 +1,13 @@
+{
+  "name": "agroshield-panel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AgroShield AI: панель мониторинга зерна в силосных рукавах",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
